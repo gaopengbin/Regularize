@@ -1,0 +1,65 @@
+# ========================================
+# GIS-AI-YOLO .gitignore
+# ========================================
+
+# ========== Python 环境 ==========
+# 嵌入式 Python 运行时（用户本地生成）
+environment/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+
+# ========== 模型文件 ==========
+# 模型权重文件（太大，用户自行下载）
+models/**/*.pt
+models/**/*.onnx
+models/**/*.engine
+!models/.gitkeep
+
+# ========== 输入输出 ==========
+# 用户输入的图像
+input/*
+!input/.gitkeep
+
+# 推理输出结果
+output/
+runs/
+
+# ========== IDE 和编辑器 ==========
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+
+# ========== 系统文件 ==========
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ========== 临时文件 ==========
+*.tmp
+*.temp
+*.log
+*.bak
+
+# ========== 其他 ==========
+# 虚拟环境
+venv/
+.venv/
+env/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# 打包
+dist/
+build/
+*.egg-info/

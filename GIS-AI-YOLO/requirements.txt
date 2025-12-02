@@ -1,0 +1,14 @@
+# GIS 建筑物识别验证工具 - 依赖清单
+# 使用清华镜像源安装: pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
+
+# 核心推理库
+ultralytics>=8.0.0
+
+# 数值计算
+numpy>=1.21.0
+
+# 图像处理
+pillow>=9.0.0
+
+# 模型下载
+modelscope>=1.9.0

@@ -1,0 +1,64 @@
+# ========================================
+# Regularize Project .gitignore
+# ========================================
+
+# ========== Python 环境 ==========
+# 虚拟环境
+.venv/
+venv/
+env/
+.env
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+
+# ========== GIS-AI-YOLO 嵌入式环境 ==========
+GIS-AI-YOLO/environment/
+
+# ========== 模型文件 ==========
+# 模型权重文件（太大，用户自行下载）
+*.pt
+*.onnx
+*.engine
+*.whl
+GIS-AI-YOLO/models/**/*.pt
+GIS-AI-YOLO/models/**/*.onnx
+
+# ========== 输入输出 ==========
+# 用户输入的图像
+GIS-AI-YOLO/input/*
+!GIS-AI-YOLO/input/.gitkeep
+output/
+runs/
+
+# ========== IDE 和编辑器 ==========
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+
+# ========== 系统文件 ==========
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ========== 临时文件 ==========
+*.tmp
+*.temp
+*.log
+*.bak
+
+# ========== Jupyter ==========
+.ipynb_checkpoints/
+
+# ========== 打包 ==========
+dist/
+build/
+*.egg-info/

@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>建筑物提取与规整化 - GeoAI Pro</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #0052cc;
+            --primary-hover: #0047b3;
+            --primary-light: rgba(0, 82, 204, 0.1);
+            --success: #36b37e;
+            --error: #ff5630;
+            --warning: #ff9800;
+            --panel-bg: rgba(255, 255, 255, 0.95);
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --border: #e2e8f0;
+            --shadow-panel: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+        }
+        
+        /* 全屏地图背景模拟 */
+        .map-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                linear-gradient(rgba(0,0,0,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,0,0,0.03) 1px, transparent 1px),
+                linear-gradient(135deg, #f0f4f8 0%, #e2e8f0 100%);
+            background-size: 50px 50px, 50px 50px, 100% 100%;
+            z-index: 0;
+        }
+        
+        /* 悬浮面板基础样式 */
+        .panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            box-shadow: var(--shadow-panel);
+            border: 1px solid rgba(255,255,255,0.8);
+        }
+        
+        /* 侧边栏 */
+        .sidebar {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            width: 380px;
+            max-height: calc(100vh - 40px);
+            overflow-y: auto;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        /* 面板头部 */
+        .panel-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .panel-header .icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--primary) 0%, #6366f1 100%);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+        }
+        
+        .panel-header h1 {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        
+        .panel-header .subtitle {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+        
+        /* 面板内容 */
+        .panel-body {
+            padding: 20px;
+        }
+        
+        .section-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .section-title i {
+            color: var(--primary);
+        }
+        
+        /* 文件上传区 */
+        .file-upload {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px;
+            border: 2px dashed var(--primary);
+            border-radius: 10px;
+            background: var(--primary-light);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .file-upload:hover {
+            background: rgba(0, 82, 204, 0.15);
+            border-color: var(--primary-hover);
+        }
+        
+        .file-upload .upload-icon {
+            width: 48px;
+            height: 48px;
+            background: white;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary);
+            font-size: 20px;
+            box-shadow: 0 2px 8px rgba(0,82,204,0.2);
+        }
+        
+        .file-upload .upload-text {
+            flex: 1;
+        }
+        
+        .file-upload .upload-text .main {
+            font-weight: 600;
+            color: var(--primary);
+            margin-bottom: 4px;
+        }
+        
+        .file-upload .upload-text .hint {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+        
+        .file-upload input[type="file"] {
+            display: none;
+        }
+        
+        /* 文件信息 */
+        .file-info {
+            margin-top: 12px;
+            padding: 12px;
+            background: #f8fafc;
+            border-radius: 8px;
+            font-size: 13px;
+            display: none;
+        }
+        
+        .file-info.show { display: block; }
+        
+        .file-info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+        }
+        
+        .file-info-label { color: var(--text-secondary); }
+        .file-info-value { color: var(--primary); font-weight: 500; }
+        
+        /* 表单控件 */
+        .control-group {
+            margin-bottom: 16px;
+        }
+        
+        .label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+        
+        .label .value {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .input {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        
+        .input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #e2e8f0;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: var(--primary);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,82,204,0.4);
+        }
+        
+        /* 复选框开关 */
+        .toggle-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: #f8fafc;
+            border-radius: 10px;
+            margin-bottom: 12px;
+        }
+        
+        .toggle-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        
+        .toggle-label i {
+            color: var(--primary);
+        }
+        
+        .toggle-switch {
+            position: relative;
+            width: 48px;
+            height: 26px;
+        }
+        
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #cbd5e1;
+            transition: 0.3s;
+            border-radius: 26px;
+        }
+        
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .toggle-switch input:checked + .toggle-slider {
+            background-color: var(--primary);
+        }
+        
+        .toggle-switch input:checked + .toggle-slider:before {
+            transform: translateX(22px);
+        }
+        
+        /* 按钮 */
+        .btn-primary {
+            width: 100%;
+            padding: 14px 20px;
+            background: linear-gradient(135deg, var(--primary) 0%, #6366f1 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,82,204,0.4);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-primary .spinner {
+            width: 18px;
+            height: 18px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s linear infinite;
+            display: none;
+        }
+        
+        .btn-primary.loading .spinner { display: block; }
+        .btn-primary.loading .btn-text { display: none; }
+        
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        /* 进度条 */
+        .progress-container {
+            margin-top: 16px;
+            display: none;
+        }
+        
+        .progress-container.show { display: block; }
+        
+        .progress-bar {
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), #6366f1);
+            border-radius: 4px;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        
+        .progress-text {
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 8px;
+        }
+        
+        /* 结果面板 */
+        .result-panel {
+            position: fixed;
+            top: 20px;
+            left: 420px;
+            right: 20px;
+            bottom: 20px;
+            z-index: 999;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .result-header {
+            padding: 12px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .result-tabs {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .result-tab {
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: white;
+            color: var(--text-secondary);
+            transition: all 0.2s;
+        }
+        
+        .result-tab:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+        
+        .result-tab.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: white;
+        }
+        
+        .result-stats {
+            display: flex;
+            gap: 16px;
+        }
+        
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+        
+        .stat-item i {
+            color: var(--primary);
+        }
+        
+        .stat-item .value {
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        
+        /* 画布区域 */
+        .canvas-area {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            background: 
+                repeating-conic-gradient(#f1f5f9 0% 25%, transparent 0% 50%) 50% / 20px 20px;
+        }
+        
+        .canvas-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+        }
+        
+        .canvas-container:active { cursor: grabbing; }
+        
+        #imageWrapper {
+            position: relative;
+            display: inline-block;
+            transform-origin: center center;
+        }
+        
+        #resultImg {
+            display: block;
+            max-width: none;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+        
+        #svgOverlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        /* 空状态 */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-secondary);
+        }
+        
+        .empty-state .icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+        
+        .empty-state .text {
+            font-size: 16px;
+        }
+        
+        /* 缩放控制 */
+        .zoom-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 8px;
+        }
+        
+        .zoom-btn {
+            width: 36px;
+            height: 36px;
+            border: none;
+            border-radius: 8px;
+            background: white;
+            color: var(--text-primary);
+            font-size: 16px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        
+        .zoom-btn:hover {
+            background: var(--primary);
+            color: white;
+        }
+        
+        .zoom-level {
+            padding: 8px 12px;
+            background: white;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        /* 图例 */
+        .legend {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 12px 16px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            font-size: 13px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+        
+        .legend-item:last-child { margin-bottom: 0; }
+        
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+        }
+        
+        .legend-color.yolo { background: rgba(255, 86, 48, 0.6); border: 2px solid #ff5630; }
+        .legend-color.reg { background: rgba(54, 179, 126, 0.6); border: 2px solid #36b37e; }
+        
+        /* 响应式 */
+        @media (max-width: 1200px) {
+            .sidebar { width: 320px; }
+            .result-panel { left: 360px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="map-background"></div>
+    
+    <!-- 侧边栏 -->
+    <div class="sidebar">
+        <!-- 标题面板 -->
+        <div class="panel">
+            <div class="panel-header">
+                <div class="icon">
+                    <i class="fa-solid fa-building"></i>
+                </div>
+                <div>
+                    <h1>建筑物提取与规整化</h1>
+                    <div class="subtitle">YOLO Detection + Regularization</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 上传面板 -->
+        <div class="panel">
+            <div class="panel-body">
+                <div class="section-title">
+                    <i class="fa-solid fa-upload"></i>
+                    图像上传
+                </div>
+                
+                <label class="file-upload" id="dropZone">
+                    <div class="upload-icon">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                    </div>
+                    <div class="upload-text">
+                        <div class="main">点击或拖拽上传</div>
+                        <div class="hint">支持 TIF、PNG、JPG 格式</div>
+                    </div>
+                    <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.tif,.tiff">
+                </label>
+                
+                <div class="file-info" id="fileInfo">
+                    <div class="file-info-row">
+                        <span class="file-info-label">文件名</span>
+                        <span class="file-info-value" id="infoName">-</span>
+                    </div>
+                    <div class="file-info-row">
+                        <span class="file-info-label">大小</span>
+                        <span class="file-info-value" id="infoSize">-</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 设置面板 -->
+        <div class="panel">
+            <div class="panel-body">
+                <div class="section-title">
+                    <i class="fa-solid fa-sliders"></i>
+                    检测设置
+                </div>
+                
+                <div class="control-group">
+                    <div class="label">
+                        <span>置信度阈值</span>
+                        <span class="value" id="confVal">0.35</span>
+                    </div>
+                    <input type="range" id="confidence" min="0.1" max="0.9" step="0.05" value="0.35">
+                </div>
+                
+                <div class="toggle-group">
+                    <div class="toggle-label">
+                        <i class="fa-solid fa-crop"></i>
+                        <span>SAHI 切片模式</span>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="enableSahi">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div style="font-size: 12px; color: var(--text-secondary); margin-top: -8px; margin-bottom: 12px; padding-left: 4px;">
+                    适用于大图，将图像切片后逐块检测
+                </div>
+                
+                <!-- SAHI 参数（默认隐藏） -->
+                <div id="sahiParams" style="display: none; margin-bottom: 16px;">
+                    <div class="control-group">
+                        <div class="label">
+                            <span>切片大小</span>
+                            <span class="value" id="sliceVal">1024</span>
+                        </div>
+                        <input type="range" id="sliceSize" min="512" max="2048" step="128" value="1024">
+                    </div>
+                    <div class="control-group">
+                        <div class="label">
+                            <span>重叠比例</span>
+                            <span class="value" id="overlapVal">0.15</span>
+                        </div>
+                        <input type="range" id="overlapRatio" min="0.05" max="0.5" step="0.05" value="0.15">
+                    </div>
+                </div>
+                
+                <div class="toggle-group">
+                    <div class="toggle-label">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>启用规整化</span>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="enableReg" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div style="font-size: 12px; color: var(--text-secondary); margin-top: -8px; margin-bottom: 16px; padding-left: 4px;">
+                    将 YOLO 检测结果的边缘规整化为直角
+                </div>
+                
+                <button class="btn-primary" id="detectBtn" onclick="runDetection()">
+                    <div class="spinner"></div>
+                    <span class="btn-text">
+                        <i class="fa-solid fa-play"></i>
+                        开始检测
+                    </span>
+                </button>
+                
+                <div class="progress-container" id="progressContainer">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                    <div class="progress-text" id="progressText">准备中...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 结果面板 -->
+    <div class="panel result-panel">
+        <div class="result-header">
+            <div class="result-tabs">
+                <div class="result-tab active" data-layer="all" onclick="switchLayer('all')">
+                    <i class="fa-solid fa-layer-group"></i> 全部
+                </div>
+                <div class="result-tab" data-layer="yolo" onclick="switchLayer('yolo')">
+                    <i class="fa-solid fa-crosshairs"></i> YOLO
+                </div>
+                <div class="result-tab" data-layer="reg" onclick="switchLayer('reg')">
+                    <i class="fa-solid fa-vector-square"></i> 规整化
+                </div>
+            </div>
+            <div class="result-stats" id="resultStats" style="display: none;">
+                <div class="stat-item">
+                    <i class="fa-solid fa-building"></i>
+                    <span>YOLO: <span class="value" id="yoloCount">0</span></span>
+                </div>
+                <div class="stat-item">
+                    <i class="fa-solid fa-vector-square"></i>
+                    <span>规整化: <span class="value" id="regCount">0</span></span>
+                </div>
+                <div class="stat-item">
+                    <i class="fa-solid fa-clock"></i>
+                    <span>耗时: <span class="value" id="timeDisplay">0s</span></span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="canvas-area">
+            <div class="empty-state" id="emptyState">
+                <div class="icon">🎯</div>
+                <div class="text">上传图像后点击"开始检测"</div>
+            </div>
+            
+            <div class="canvas-container" id="canvasContainer" style="display: none;">
+                <div id="imageWrapper">
+                    <img id="resultImg">
+                    <svg id="svgOverlay"></svg>
+                </div>
+            </div>
+            
+            <div class="legend" id="legend" style="display: none;">
+                <div class="legend-item">
+                    <div class="legend-color yolo"></div>
+                    <span>YOLO 检测</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color reg"></div>
+                    <span>规整化结果</span>
+                </div>
+            </div>
+            
+            <div class="zoom-controls" id="zoomControls" style="display: none;">
+                <button class="zoom-btn" onclick="zoomOut()">
+                    <i class="fa-solid fa-minus"></i>
+                </button>
+                <div class="zoom-level" id="zoomLevel">100%</div>
+                <button class="zoom-btn" onclick="zoomIn()">
+                    <i class="fa-solid fa-plus"></i>
+                </button>
+                <button class="zoom-btn" onclick="resetZoom()">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // DOM 元素
+        const fileInput = document.getElementById('fileInput');
+        const dropZone = document.getElementById('dropZone');
+        const fileInfo = document.getElementById('fileInfo');
+        const confidence = document.getElementById('confidence');
+        const confVal = document.getElementById('confVal');
+        const enableSahi = document.getElementById('enableSahi');
+        const sahiParams = document.getElementById('sahiParams');
+        const sliceSize = document.getElementById('sliceSize');
+        const sliceVal = document.getElementById('sliceVal');
+        const overlapRatio = document.getElementById('overlapRatio');
+        const overlapVal = document.getElementById('overlapVal');
+        const enableReg = document.getElementById('enableReg');
+        const detectBtn = document.getElementById('detectBtn');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const emptyState = document.getElementById('emptyState');
+        const canvasContainer = document.getElementById('canvasContainer');
+        const imageWrapper = document.getElementById('imageWrapper');
+        const resultImg = document.getElementById('resultImg');
+        const svgOverlay = document.getElementById('svgOverlay');
+        const zoomControls = document.getElementById('zoomControls');
+        const legend = document.getElementById('legend');
+        const resultStats = document.getElementById('resultStats');
+        
+        // 状态
+        let scale = 1, translateX = 0, translateY = 0;
+        let isDragging = false, startX, startY;
+        let currentData = null;
+        let currentLayer = 'all';
+        
+        // UI 交互
+        confidence.oninput = () => confVal.textContent = parseFloat(confidence.value).toFixed(2);
+        sliceSize.oninput = () => sliceVal.textContent = sliceSize.value;
+        overlapRatio.oninput = () => overlapVal.textContent = parseFloat(overlapRatio.value).toFixed(2);
+        
+        // SAHI 开关控制参数显示
+        enableSahi.onchange = () => {
+            sahiParams.style.display = enableSahi.checked ? 'block' : 'none';
+        };
+        
+        // 文件处理
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+        
+        function handleFile(file) {
+            if (!file) return;
+            document.getElementById('infoName').textContent = file.name.length > 25 ? file.name.substring(0, 22) + '...' : file.name;
+            document.getElementById('infoSize').textContent = formatFileSize(file.size);
+            fileInfo.classList.add('show');
+        }
+        
+        fileInput.onchange = e => handleFile(e.target.files[0]);
+        
+        // 拖拽上传
+        dropZone.ondragover = e => { e.preventDefault(); dropZone.style.borderColor = 'var(--primary-hover)'; };
+        dropZone.ondragleave = e => { e.preventDefault(); dropZone.style.borderColor = 'var(--primary)'; };
+        dropZone.ondrop = e => {
+            e.preventDefault();
+            dropZone.style.borderColor = 'var(--primary)';
+            if (e.dataTransfer.files.length) {
+                fileInput.files = e.dataTransfer.files;
+                handleFile(e.dataTransfer.files[0]);
+            }
+        };
+        
+        // 图层切换
+        function switchLayer(layer) {
+            currentLayer = layer;
+            document.querySelectorAll('.result-tab').forEach(tab => {
+                tab.classList.toggle('active', tab.dataset.layer === layer);
+            });
+            if (currentData) drawPolygons();
+        }
+        
+        // 绘制多边形
+        function drawPolygons() {
+            if (!currentData) return;
+            
+            const { yoloPolygons, regPolygons, imageWidth, imageHeight } = currentData;
+            svgOverlay.setAttribute('viewBox', `0 0 ${imageWidth} ${imageHeight}`);
+            svgOverlay.innerHTML = '';
+            
+            const yoloColor = '#ff5630';
+            const regColor = '#36b37e';
+            
+            // YOLO 多边形
+            if (currentLayer === 'all' || currentLayer === 'yolo') {
+                yoloPolygons.forEach(poly => {
+                    const points = poly.points.map(p => p.join(',')).join(' ');
+                    const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+                    polygon.setAttribute('points', points);
+                    polygon.setAttribute('fill', yoloColor);
+                    polygon.setAttribute('fill-opacity', '0.3');
+                    polygon.setAttribute('stroke', yoloColor);
+                    polygon.setAttribute('stroke-width', '2');
+                    polygon.setAttribute('vector-effect', 'non-scaling-stroke');
+                    svgOverlay.appendChild(polygon);
+                });
+            }
+            
+            // 规整化多边形
+            if (currentLayer === 'all' || currentLayer === 'reg') {
+                regPolygons.forEach(poly => {
+                    const points = poly.points.map(p => p.join(',')).join(' ');
+                    const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+                    polygon.setAttribute('points', points);
+                    polygon.setAttribute('fill', regColor);
+                    polygon.setAttribute('fill-opacity', '0.3');
+                    polygon.setAttribute('stroke', regColor);
+                    polygon.setAttribute('stroke-width', '2');
+                    polygon.setAttribute('vector-effect', 'non-scaling-stroke');
+                    svgOverlay.appendChild(polygon);
+                });
+            }
+        }
+        
+        // 缩放
+        function updateTransform() {
+            imageWrapper.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
+            document.getElementById('zoomLevel').textContent = Math.round(scale * 100) + '%';
+        }
+        
+        function zoomIn() { scale = Math.min(scale * 1.25, 10); updateTransform(); }
+        function zoomOut() { scale = Math.max(scale / 1.25, 0.1); updateTransform(); }
+        function resetZoom() { scale = 1; translateX = 0; translateY = 0; updateTransform(); }
+        
+        canvasContainer.addEventListener('wheel', e => {
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? 0.9 : 1.1;
+            scale = Math.max(0.1, Math.min(10, scale * delta));
+            updateTransform();
+        });
+        
+        canvasContainer.addEventListener('mousedown', e => {
+            isDragging = true;
+            startX = e.clientX - translateX;
+            startY = e.clientY - translateY;
+            canvasContainer.style.cursor = 'grabbing';
+        });
+        
+        document.addEventListener('mousemove', e => {
+            if (!isDragging) return;
+            translateX = e.clientX - startX;
+            translateY = e.clientY - startY;
+            updateTransform();
+        });
+        
+        document.addEventListener('mouseup', () => {
+            isDragging = false;
+            canvasContainer.style.cursor = 'grab';
+        });
+        
+        // 进度更新
+        function updateProgress(percent, text) {
+            progressFill.style.width = percent + '%';
+            progressText.textContent = text;
+        }
+        
+        // 检测
+        async function runDetection() {
+            const file = fileInput.files[0];
+            if (!file) {
+                alert('请先上传图像文件');
+                return;
+            }
+            
+            detectBtn.classList.add('loading');
+            detectBtn.disabled = true;
+            progressContainer.classList.add('show');
+            updateProgress(0, '开始处理...');
+            
+            // 轮询进度
+            const pollProgress = setInterval(async () => {
+                try {
+                    const resp = await fetch('/progress');
+                    const data = await resp.json();
+                    updateProgress(data.progress, data.message);
+                } catch (e) {}
+            }, 300);
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('confidence', confidence.value);
+            formData.append('run_yolo', 'true');
+            formData.append('run_reg', enableReg.checked ? 'true' : 'false');
+            formData.append('use_sahi', enableSahi.checked ? 'true' : 'false');
+            formData.append('slice_size', sliceSize.value);
+            formData.append('overlap', overlapRatio.value);
+            
+            try {
+                const resp = await fetch('/detect', { method: 'POST', body: formData });
+                clearInterval(pollProgress);
+                const data = await resp.json();
+                
+                if (data.success) {
+                    updateProgress(100, '完成!');
+                    currentData = data;
+                    
+                    resultImg.src = 'data:image/jpeg;base64,' + data.image;
+                    resultImg.onload = () => {
+                        drawPolygons();
+                        resetZoom();
+                    };
+                    
+                    emptyState.style.display = 'none';
+                    canvasContainer.style.display = 'flex';
+                    zoomControls.style.display = 'flex';
+                    legend.style.display = 'block';
+                    resultStats.style.display = 'flex';
+                    
+                    document.getElementById('yoloCount').textContent = data.yoloCount;
+                    document.getElementById('regCount').textContent = data.regCount;
+                    document.getElementById('timeDisplay').textContent = data.time + 's';
+                    
+                    setTimeout(() => progressContainer.classList.remove('show'), 1500);
+                } else {
+                    updateProgress(0, '检测失败');
+                    alert('错误: ' + data.error);
+                }
+            } catch (e) {
+                clearInterval(pollProgress);
+                updateProgress(0, '网络错误');
+                alert('网络连接失败: ' + e.message);
+            } finally {
+                detectBtn.classList.remove('loading');
+                detectBtn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
